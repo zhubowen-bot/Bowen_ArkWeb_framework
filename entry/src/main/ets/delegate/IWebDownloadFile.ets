@@ -204,17 +204,23 @@ export abstract class IAbstractDownloadHandler {
   /**
    * 复制文件内容
    * */
-  private async copyFileContents(sourcePath: string, destPath: string) {
-    const sourceFd = await fileIo.open(sourcePath, fileIo.OpenMode.READ_ONLY)
-    const stat = await fileIo.stat(sourcePath)
-    const buffer = new ArrayBuffer(stat.size)
+  private async copyFileContents(sourcePath: string, destPath: string): Promise<void> {
+    const sourceFd: fileIo.File = await fileIo.open(sourcePath, fileIo.OpenMode.READ_ONLY)
+    let buffer: ArrayBuffer
+    try {
+      const stat: fileIo.Stat = await fileIo.stat(sourcePath)
+      buffer = new ArrayBuffer(stat.size)
+      await fileIo.read(sourceFd.fd, buffer)
+    } finally {
+      await fileIo.close(sourceFd)
+    }
 
-    await fileIo.read(sourceFd.fd, buffer)
-    await fileIo.close(sourceFd)
-
-    const destFile = fileIo.openSync(destPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE)
-    await fileIo.write(destFile.fd, buffer)
-    await fileIo.close(destFile.fd)
+    const destFile: fileIo.File = await fileIo.open(destPath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE)
+    try {
+      await fileIo.write(destFile.fd, buffer)
+    } finally {
+      await fileIo.close(destFile)
+    }
   }
 }
 
